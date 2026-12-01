@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DB_NAME:str
     
     DB_USER:str
-    DB_PASSWORD:str  84339c5ed04f4be691247c8b56c188a4
+    DB_PASSWORD:str 
 
     SECRET_KEY: str
     ALGORITHM: str

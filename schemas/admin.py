@@ -96,7 +96,6 @@ class AdminResponse(BaseModel):
     last_name: str
     email: str
     phone_number: str
-    password: str
     role: Literal["Super Admin", "Admin", "Academic Admin", "Accounts Admin"]
     date_of_joining: date
     is_active: bool
