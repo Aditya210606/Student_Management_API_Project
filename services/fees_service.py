@@ -179,16 +179,20 @@ def update_fee_info_service(fee_id: str, update_fee: UpdateFees, db: Session):
         + merged["transport_fee"]
         + merged["other_fee"]
     )
-    if abs(merged["total_fee"] - component_sum) > 1e-6:
+    if merged["total_fee"] != component_sum:
         raise HTTPException(status_code=422, detail="total_fee must equal sum of all fee components")
-    if abs((merged["paid_amount"] + merged["pending_amount"]) - merged["total_fee"]) > 1e-6:
-        raise HTTPException(status_code=422, detail="paid_amount + pending_amount must equal total_fee")
-    if merged["payment_status"] == "Paid" and merged["pending_amount"] > 1e-6:
-        raise HTTPException(status_code=422, detail="Paid status requires pending_amount == 0")
-    if merged["payment_status"] == "Pending" and merged["paid_amount"] > 1e-6:
-        raise HTTPException(status_code=422, detail="Pending status requires paid_amount == 0")
+
+    if merged["paid_amount"] + merged["pending_amount"] != merged["total_fee"]:
+        raise HTTPException(status_code=422,detail="paid_amount + pending_amount must equal total_fee")
+
+    if merged["payment_status"] == "Paid" and merged["pending_amount"] != 0:
+        raise HTTPException( status_code=422, detail="Paid status requires pending_amount == 0")
+
+    if merged["payment_status"] == "Pending" and merged["paid_amount"] != 0:
+        raise HTTPException( status_code=422, detail="Pending status requires paid_amount == 0")
+
     if merged["payment_status"] == "Partial" and (merged["paid_amount"] <= 0 or merged["pending_amount"] <= 0):
-        raise HTTPException(status_code=422, detail="Partial status requires both paid_amount > 0 and pending_amount > 0")
+        raise HTTPException( status_code=422, detail="Partial status requires both paid_amount > 0 and pending_amount > 0")
 
     for key, value in update_data.items():
         setattr(existing_fee, key, value)
