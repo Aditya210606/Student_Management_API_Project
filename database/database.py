@@ -12,6 +12,7 @@ import models.marks
 import models.fees
 import models.timetable
 import models.admin
+import models.payment
 
 
 def ensure_security_columns(bind_engine=engine):

@@ -11,6 +11,6 @@ DATABASE_URL = URL.create(
     database=settings.DB_NAME,
 )
 
-engine = create_engine(DATABASE_URL, echo=True)
+engine = create_engine(DATABASE_URL, echo=False)
 
 print("Database Connected Successfully")
