@@ -46,6 +46,8 @@ class TeacherModel(Base):
 
     is_active: Mapped[bool] = mapped_column( Boolean, default=True, nullable=False)
 
+    token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
     profile_image: Mapped[str] = mapped_column( String(255), default="default_teacher.png", nullable=False )
 
     created_at: Mapped[datetime] = mapped_column( DateTime, default=datetime.utcnow, nullable=False )
@@ -56,12 +58,5 @@ class TeacherModel(Base):
     #relationship
     department = relationship("DepartmentModel",back_populates="teachers")
     subjects = relationship("SubjectModel",back_populates="teacher")
-    marks = relationship(
-    "MarksModel",
-    back_populates="teacher"
-)
-    
-    timetables = relationship(
-    "TimetableModel",
-    back_populates="teacher"
-)
+    marks = relationship("MarksModel",back_populates="teacher")
+    timetables = relationship("TimetableModel",back_populates="teacher")

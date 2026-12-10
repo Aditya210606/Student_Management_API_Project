@@ -1,301 +1,201 @@
-// ═══════════════════════════════════════════════════════════════════
-// app.js — Main application controller
-// Handles login flow, sidebar navigation, CRUD actions
-// ═══════════════════════════════════════════════════════════════════
+import { registerUnauthorizedHandler } from './api.js';
+import { Auth } from './auth.js';
+import { NAV_BY_ROLE, defaultRouteForRole } from './config.js';
+import { Router } from './router.js';
+import { Modal, Toast, esc } from './ui.js';
 
-(function () {
-    'use strict';
+let selectedLoginTab = 'universal';
 
-    let currentModule = null;
+function applyTheme(theme) {
+    const t = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('erp_theme', t);
+    const icon = t === 'dark' ? 'fa-sun' : 'fa-moon';
+    document.querySelectorAll('#theme-toggle-btn i, #login-theme-btn i').forEach((el) => {
+        el.className = `fas ${icon}`;
+    });
+}
 
-    // ─── Sidebar Navigation Config by Role ─────────────────────────
-    const NAV_CONFIG = {
-        admin: [
-            { section: 'Overview' },
-            { key: 'dashboard', label: 'Dashboard', icon: 'fa-tachometer-alt' },
-            { section: 'Management' },
-            { key: 'students',    label: 'Students',    icon: 'fa-user-graduate' },
-            { key: 'teachers',    label: 'Teachers',    icon: 'fa-chalkboard-teacher' },
-            { key: 'departments', label: 'Departments', icon: 'fa-building' },
-            { key: 'subjects',    label: 'Subjects',    icon: 'fa-book' },
-            { section: 'Academics' },
-            { key: 'timetable',   label: 'Timetable',   icon: 'fa-calendar-alt' },
-            { key: 'attendance',  label: 'Attendance',  icon: 'fa-clipboard-check' },
-            { key: 'marks',       label: 'Marks',       icon: 'fa-star' },
-            { key: 'fees',        label: 'Fees',        icon: 'fa-indian-rupee-sign' },
-            { section: 'System' },
-            { key: 'admins',      label: 'Admins',      icon: 'fa-shield-halved' },
-        ],
-        teacher: [
-            { section: 'Overview' },
-            { key: 'dashboard', label: 'Dashboard', icon: 'fa-tachometer-alt' },
-            { section: 'Teaching' },
-            { key: 'students',   label: 'Students',   icon: 'fa-user-graduate' },
-            { key: 'subjects',   label: 'Subjects',   icon: 'fa-book' },
-            { key: 'timetable',  label: 'Timetable',  icon: 'fa-calendar-alt' },
-            { key: 'attendance', label: 'Attendance', icon: 'fa-clipboard-check' },
-            { key: 'marks',      label: 'Marks',      icon: 'fa-star' },
-        ],
-        student: [
-            { section: 'Overview' },
-            { key: 'dashboard', label: 'Dashboard', icon: 'fa-tachometer-alt' },
-            { section: 'Academics' },
-            { key: 'subjects',  label: 'Subjects',  icon: 'fa-book' },
-            { key: 'timetable', label: 'Timetable', icon: 'fa-calendar-alt' },
-        ],
-    };
-
-    // ─── Build Sidebar ─────────────────────────────────────────────
-    function buildSidebar(role) {
-        const nav = document.getElementById('sidebar-nav');
-        const items = NAV_CONFIG[role] || NAV_CONFIG.student;
-        nav.innerHTML = items.map(item => {
-            if (item.section) return `<div class="nav-section">${item.section}</div>`;
-            return `<div class="nav-item" data-page="${item.key}">
-                <i class="fas ${item.icon}"></i><span>${item.label}</span>
-            </div>`;
-        }).join('');
-
-        // Click handlers
-        nav.querySelectorAll('.nav-item').forEach(el => {
-            el.addEventListener('click', () => navigateTo(el.dataset.page));
-        });
+function showLoginView(message = '') {
+    document.getElementById('app-shell').classList.add('hidden');
+    document.getElementById('login-view').classList.remove('hidden');
+    document.getElementById('main-content').innerHTML = '';
+    const errBox = document.getElementById('login-error');
+    if (message) {
+        errBox.textContent = message;
+        errBox.classList.remove('hidden');
+    } else {
+        errBox.classList.add('hidden');
     }
+}
 
-    // ─── Navigate ──────────────────────────────────────────────────
-    window.navigateTo = function (page) {
-        // Update sidebar active state
-        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-        const active = document.querySelector(`.nav-item[data-page="${page}"]`);
-        if (active) active.classList.add('active');
+function buildSidebar(role) {
+    const nav = document.getElementById('sidebar-nav');
+    const items = NAV_BY_ROLE[role] || NAV_BY_ROLE.student;
+    nav.innerHTML = items.map((item) => {
+        if (item.section) return `<div class="nav-section">${esc(item.section)}</div>`;
+        return `<button type="button" class="nav-item" data-path="${esc(item.path)}"><i class="fas ${esc(item.icon)}"></i><span>${esc(item.label)}</span></button>`;
+    }).join('');
+    nav.querySelectorAll('.nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => Router.navigate(btn.dataset.path));
+    });
+}
 
-        // Close sidebar on mobile
-        document.getElementById('sidebar').classList.remove('open');
+function enterAppShell() {
+    const role = Auth.getRole();
+    const user = Auth.getUser() || {};
+    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || role;
+    const initials = `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase() || role[0].toUpperCase();
 
-        if (page === 'dashboard') {
-            renderDashboard();
-        } else if (Modules[page]) {
-            currentModule = page;
-            renderModulePage(page);
-        }
-    };
+    document.getElementById('login-view').classList.add('hidden');
+    document.getElementById('app-shell').classList.remove('hidden');
 
-    // ─── Render Dashboard by Role ──────────────────────────────────
-    function renderDashboard() {
-        const role = Auth.getRole();
-        if (role === 'admin')   Dashboard.renderAdmin();
-        else if (role === 'teacher') Dashboard.renderTeacher();
-        else Dashboard.renderStudent();
+    document.getElementById('sidebar-avatar').textContent = initials;
+    document.getElementById('topbar-avatar').textContent = initials;
+    document.getElementById('sidebar-username').textContent = fullName;
+    document.getElementById('topbar-username').textContent = fullName;
+    document.getElementById('menu-fullname').textContent = fullName;
+    document.getElementById('menu-email').textContent = user.email || '';
+    document.getElementById('sidebar-role-label').textContent = user.admin_role || role;
+    document.getElementById('role-pill').textContent = user.admin_role || role;
+
+    buildSidebar(role);
+
+    const path = Router.currentPath();
+    if (!path || path === '/' || !path.startsWith(`/${role}/`)) {
+        Router.navigate(defaultRouteForRole(role));
+    } else {
+        Router.resolve();
     }
+}
 
-    // ─── Render Module Page (table view) ───────────────────────────
-    async function renderModulePage(modKey) {
-        const mod = Modules[modKey];
-        const role = Auth.getRole();
-        const page = document.getElementById('page-content');
-        page.innerHTML = spinnerHtml();
+function logout(reason = '') {
+    Modal.close();
+    Auth.clearSession();
+    window.location.hash = '';
+    showLoginView(reason);
+}
 
-        const data = await Api.get(mod.endpoint + '/');
-        if (data === null) {
-            page.innerHTML = emptyHtml('Could not load data. You may not have permission.');
-            return;
-        }
+function bindEvents() {
+    registerUnauthorizedHandler((msg) => {
+        Toast.error(msg || 'Session expired. Please sign in again.');
+        logout(msg || 'Your session expired. Please sign in again.');
+    });
 
-        const items = Array.isArray(data) ? data : (data?.data || []);
+    // Theme toggles
+    const toggleTheme = () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+    document.getElementById('login-theme-btn').addEventListener('click', toggleTheme);
 
-        const createBtn = mod.canCreate(role)
-            ? `<button class="btn btn-sm btn-success" onclick="createRecord('${modKey}')"><i class="fas fa-plus"></i> Add ${mod.label.replace(/s$/, '')}</button>`
-            : '';
-
-        page.innerHTML = `
-            <div class="card">
-                <div class="card-header">
-                    <h3><i class="fas ${mod.icon}"></i> ${mod.label}</h3>
-                    <div class="card-actions">
-                        <input type="text" class="search-input" placeholder="Search ${mod.label}..." id="table-search" oninput="filterTable()">
-                        ${createBtn}
-                    </div>
-                </div>
-                <div class="table-wrapper">
-                    <table class="data-table" id="data-table">
-                        <thead><tr>${mod.columns.map(c => `<th>${c}</th>`).join('')}</tr></thead>
-                        <tbody id="table-body">
-                            ${items.length ? items.map(item => mod.renderRow(item, role)).join('') : `<tr><td colspan="${mod.columns.length}" style="text-align:center;color:#94a3b8;padding:32px">No records found</td></tr>`}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
-    }
-
-    // ─── Client-side table filter ──────────────────────────────────
-    window.filterTable = function () {
-        const q = document.getElementById('table-search')?.value.toLowerCase() || '';
-        document.querySelectorAll('#table-body tr').forEach(row => {
-            row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
-        });
-    };
-
-    // ─── CRUD: Create ──────────────────────────────────────────────
-    window.createRecord = function (modKey) {
-        const mod = Modules[modKey];
-        const formHtml = `<form id="crud-form">${mod.formFields({})}</form>`;
-        const footer = `
-            <button class="btn btn-outline" onclick="Modal.close()">Cancel</button>
-            <button class="btn btn-success" onclick="submitCreate('${modKey}')"><i class="fas fa-save"></i> Save</button>
-        `;
-        Modal.open(`Add ${mod.label.replace(/s$/, '')}`, formHtml, footer);
-    };
-
-    window.submitCreate = async function (modKey) {
-        const mod = Modules[modKey];
-        const form = document.getElementById('crud-form');
-        const data = collectForm(form);
-
-        // Subjects endpoint expects a list
-        const payload = mod.createAsList ? [data] : data;
-        const result = await Api.post(mod.endpoint + '/create', payload);
-
-        if (result) {
-            Toast.success(`${mod.label.replace(/s$/, '')} created successfully!`);
-            Modal.close();
-            renderModulePage(modKey);
-        }
-    };
-
-    // ─── CRUD: View ────────────────────────────────────────────────
-    window.viewRecord = async function (modKey, id) {
-        const mod = Modules[modKey];
-        const item = await Api.get(`${mod.endpoint}/${id}`);
-        if (!item) return;
-
-        const rows = Object.entries(item)
-            .filter(([k]) => !['created_at', 'updated_at', 'password_hash', 'password'].includes(k))
-            .map(([k, v]) => `
-                <div class="profile-field">
-                    <label>${k.replace(/_/g, ' ').toUpperCase()}</label>
-                    <div class="value">${v === null || v === undefined ? '—' : v}</div>
-                </div>
-            `).join('');
-
-        Modal.open(`${mod.label.replace(/s$/, '')} Details`, `<div class="profile-grid">${rows}</div>`);
-    };
-
-    // ─── CRUD: Edit ────────────────────────────────────────────────
-    window.editRecord = async function (modKey, id) {
-        const mod = Modules[modKey];
-        const item = await Api.get(`${mod.endpoint}/${id}`);
-        if (!item) return;
-
-        const formHtml = `<form id="crud-form">${mod.formFields(item)}</form>`;
-        const footer = `
-            <button class="btn btn-outline" onclick="Modal.close()">Cancel</button>
-            <button class="btn btn-warning" onclick="submitEdit('${modKey}','${id}')"><i class="fas fa-save"></i> Update</button>
-        `;
-        Modal.open(`Edit ${mod.label.replace(/s$/, '')}`, formHtml, footer);
-    };
-
-    window.submitEdit = async function (modKey, id) {
-        const mod = Modules[modKey];
-        const form = document.getElementById('crud-form');
-        const data = collectForm(form);
-
-        const result = await Api.put(`${mod.endpoint}/${id}`, data);
-        if (result) {
-            Toast.success(`${mod.label.replace(/s$/, '')} updated successfully!`);
-            Modal.close();
-            renderModulePage(modKey);
-        }
-    };
-
-    // ─── CRUD: Delete ──────────────────────────────────────────────
-    window.deleteRecord = function (modKey, id) {
-        const mod = Modules[modKey];
-        const bodyHtml = `<p style="font-size:15px;">Are you sure you want to delete <strong>${id}</strong>?</p>
-            <p style="color:var(--danger);font-size:13px;margin-top:8px;">This action cannot be undone.</p>`;
-        const footer = `
-            <button class="btn btn-outline" onclick="Modal.close()">Cancel</button>
-            <button class="btn btn-danger" onclick="confirmDelete('${modKey}','${id}')"><i class="fas fa-trash"></i> Delete</button>
-        `;
-        Modal.open(`Delete ${mod.label.replace(/s$/, '')}`, bodyHtml, footer);
-    };
-
-    window.confirmDelete = async function (modKey, id) {
-        const mod = Modules[modKey];
-        const result = await Api.delete(`${mod.endpoint}/${id}`);
-        if (result !== null) {
-            Toast.success(`${mod.label.replace(/s$/, '')} deleted successfully!`);
-            Modal.close();
-            renderModulePage(modKey);
-        }
-    };
-
-    // ─── LOGIN FLOW ────────────────────────────────────────────────
-    let selectedTab = 'universal';
-
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            selectedTab = btn.dataset.tab;
+    // Login role tabs
+    document.querySelectorAll('.role-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            selectedLoginTab = tab.dataset.tab;
+            document.querySelectorAll('.role-tab').forEach((t) => {
+                t.classList.toggle('active', t === tab);
+                t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+            });
         });
     });
 
+    // Password visibility toggle
+    document.getElementById('toggle-pw-btn').addEventListener('click', () => {
+        const inp = document.getElementById('login-password');
+        const isPw = inp.type === 'password';
+        inp.type = isPw ? 'text' : 'password';
+        document.querySelector('#toggle-pw-btn i').className = `fas ${isPw ? 'fa-eye-slash' : 'fa-eye'}`;
+    });
+
+    // Login submission
     document.getElementById('login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('login-email').value.trim();
         const password = document.getElementById('login-password').value;
-        const errEl = document.getElementById('login-error');
-        const btn = document.getElementById('login-btn');
+        const errBox = document.getElementById('login-error');
+        errBox.classList.add('hidden');
 
-        errEl.classList.add('hidden');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
-
-        const success = await Auth.login(email, password, selectedTab);
-
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login';
-
-        if (success) {
-            showApp();
-        } else {
-            errEl.textContent = 'Invalid email or password. Please try again.';
-            errEl.classList.remove('hidden');
+        if (!email || !password) {
+            errBox.textContent = 'Please enter both email and password.';
+            errBox.classList.remove('hidden');
+            return;
         }
+
+        const btn = document.getElementById('login-submit-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-label').textContent = 'Signing in…';
+        btn.querySelector('.btn-spinner').classList.remove('hidden');
+
+        const res = await Auth.login(email, password, selectedLoginTab);
+        btn.disabled = false;
+        btn.querySelector('.btn-label').textContent = 'Sign In';
+        btn.querySelector('.btn-spinner').classList.add('hidden');
+
+        if (!res.ok) {
+            errBox.textContent = res.error || 'Authentication failed';
+            errBox.classList.remove('hidden');
+            return;
+        }
+
+        document.getElementById('login-password').value = '';
+        Toast.success(`Signed in as ${res.user.first_name} (${res.role})`);
+        enterAppShell();
     });
 
-    // ─── SHOW APP ──────────────────────────────────────────────────
-    function showApp() {
-        const role = Auth.getRole();
+    // Sidebar collapse & mobile drawer
+    document.getElementById('collapse-sidebar-btn').addEventListener('click', () => {
+        document.getElementById('app-shell').classList.toggle('sidebar-collapsed');
+    });
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        document.getElementById('app-shell').classList.add('sidebar-open');
+        document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    });
+    document.getElementById('sidebar-backdrop').addEventListener('click', () => {
+        document.getElementById('app-shell').classList.remove('sidebar-open');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+    });
 
-        document.getElementById('login-page').classList.add('hidden');
-        document.getElementById('app').classList.remove('hidden');
-
-        // Set user info in topbar
-        document.getElementById('user-name').textContent = Auth.getUserName();
-        const badge = document.getElementById('user-role-badge');
-        badge.textContent = role;
-        badge.className = `role-badge ${role}`;
-
-        buildSidebar(role);
-        navigateTo('dashboard');
-    }
-
-    // ─── LOGOUT ────────────────────────────────────────────────────
+    // Profile dropdown
+    const dd = document.getElementById('profile-dropdown');
+    document.getElementById('profile-trigger-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        dd.classList.toggle('open');
+    });
+    document.addEventListener('click', () => dd.classList.remove('open'));
+    dd.querySelectorAll('[data-nav]').forEach((b) => {
+        b.addEventListener('click', () => Router.navigate(`/${Auth.getRole()}/${b.dataset.nav}`));
+    });
     document.getElementById('logout-btn').addEventListener('click', () => {
-        Auth.logout();
-        Toast.info('Logged out successfully');
+        Toast.info('Signed out');
+        logout();
     });
 
-    // ─── SIDEBAR TOGGLE (mobile) ───────────────────────────────────
-    document.getElementById('sidebar-toggle').addEventListener('click', () => {
-        document.getElementById('sidebar').classList.toggle('open');
+    // Modal close on X or backdrop
+    document.getElementById('modal-close-btn').addEventListener('click', () => Modal.close());
+    document.getElementById('modal-root').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-root') Modal.close();
     });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') Modal.close();
+    });
+}
 
-    // ─── AUTO LOGIN ON LOAD ────────────────────────────────────────
-    if (Auth.isLoggedIn()) {
-        showApp();
+async function bootstrap() {
+    applyTheme(localStorage.getItem('erp_theme') || 'light');
+    Router.init({
+        navigate: (p) => Router.navigate(p),
+        onLogout: () => logout('Please sign in with your new password.'),
+        applyTheme,
+    });
+    bindEvents();
+
+    if (Auth.getToken()) {
+        const valid = await Auth.verifySession();
+        if (valid) {
+            enterAppShell();
+            return;
+        }
     }
+    showLoginView();
+}
 
-})();
+bootstrap();

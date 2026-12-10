@@ -1,107 +1,213 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>College ERP - Student Management System</title>
-    <link rel="stylesheet" href="css/styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusCore ERP — College Management System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+    <!-- ═══════════════ AUTH / LOGIN VIEW ═══════════════ -->
+    <div id="login-view" class="login-shell">
+        <div class="login-backdrop" aria-hidden="true"></div>
+        <div class="login-wrapper fade-in-up">
+            <div class="login-brand-panel">
+                <div class="brand-mark">
+                    <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+                    <div>
+                        <span class="brand-name">CampusCore</span>
+                        <span class="brand-tag">College ERP</span>
+                    </div>
+                </div>
+                <h1>Unified Academic &amp; Institutional Operations</h1>
+                <p>Role-based access portal for students, faculty, and administration backed by FastAPI, PostgreSQL, and JWT RBAC.</p>
+                <div class="login-highlights">
+                    <div class="highlight-item">
+                        <i class="fas fa-shield-halved"></i>
+                        <div>
+                            <strong>Strict RBAC Isolation</strong>
+                            <span>Role &amp; ownership verified server-side</span>
+                        </div>
+                    </div>
+                    <div class="highlight-item">
+                        <i class="fas fa-chart-line"></i>
+                        <div>
+                            <strong>Live Academic Analytics</strong>
+                            <span>Attendance, grades, fees &amp; schedules</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-    <!-- ═══════════ LOGIN PAGE ═══════════ -->
-    <div id="login-page" class="login-page">
-        <div class="login-container">
-            <div class="login-header">
-                <i class="fas fa-graduation-cap login-icon"></i>
-                <h1>College ERP</h1>
-                <p>Student Management System</p>
-            </div>
-            <div class="login-tabs">
-                <button class="tab-btn active" data-tab="universal">Universal</button>
-                <button class="tab-btn" data-tab="student">Student</button>
-                <button class="tab-btn" data-tab="teacher">Teacher</button>
-                <button class="tab-btn" data-tab="admin">Admin</button>
-            </div>
-            <form id="login-form">
-                <div class="form-group">
-                    <label for="login-email"><i class="fas fa-envelope"></i> Email</label>
-                    <input type="email" id="login-email" placeholder="Enter your email" required>
+            <div class="login-card">
+                <div class="login-card-top">
+                    <div>
+                        <h2>Sign in to your portal</h2>
+                        <p>Enter your institutional email and password</p>
+                    </div>
+                    <button type="button" class="icon-btn" id="login-theme-btn" title="Toggle theme" aria-label="Toggle color theme">
+                        <i class="fas fa-moon"></i>
+                    </button>
                 </div>
-                <div class="form-group">
-                    <label for="login-password"><i class="fas fa-lock"></i> Password</label>
-                    <input type="password" id="login-password" placeholder="Enter your password" required>
+
+                <div class="role-tabs" role="tablist" aria-label="Login endpoint selector">
+                    <button type="button" class="role-tab active" data-tab="universal" role="tab" aria-selected="true">
+                        <i class="fas fa-sparkles"></i> Auto
+                    </button>
+                    <button type="button" class="role-tab" data-tab="student" role="tab" aria-selected="false">
+                        <i class="fas fa-user-graduate"></i> Student
+                    </button>
+                    <button type="button" class="role-tab" data-tab="teacher" role="tab" aria-selected="false">
+                        <i class="fas fa-chalkboard-teacher"></i> Teacher
+                    </button>
+                    <button type="button" class="role-tab" data-tab="admin" role="tab" aria-selected="false">
+                        <i class="fas fa-user-shield"></i> Admin
+                    </button>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block" id="login-btn">
-                    <i class="fas fa-sign-in-alt"></i> Login
-                </button>
-            </form>
-            <div id="login-error" class="error-msg hidden"></div>
+
+                <form id="login-form" novalidate>
+                    <div class="field">
+                        <label for="login-email">Email Address</label>
+                        <div class="input-wrap">
+                            <i class="fas fa-envelope input-lead"></i>
+                            <input type="email" id="login-email" placeholder="name@college.com" autocomplete="username" required />
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="login-password">Password</label>
+                        <div class="input-wrap">
+                            <i class="fas fa-lock input-lead"></i>
+                            <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password" required />
+                            <button type="button" class="pw-toggle" id="toggle-pw-btn" aria-label="Show password">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="login-error" class="inline-alert hidden" role="alert"></div>
+
+                    <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">
+                        <span class="btn-label">Sign In</span>
+                        <span class="btn-spinner hidden"><i class="fas fa-circle-notch fa-spin"></i></span>
+                    </button>
+                </form>
+
+                <p class="login-footnote">
+                    <i class="fas fa-lock"></i> Role authorization is verified exclusively by the backend JWT token.
+                </p>
+            </div>
         </div>
     </div>
 
-    <!-- ═══════════ MAIN APP ═══════════ -->
-    <div id="app" class="app-layout hidden">
-        <!-- Sidebar -->
-        <aside class="sidebar" id="sidebar">
+    <!-- ═══════════════ APPLICATION SHELL ═══════════════ -->
+    <div id="app-shell" class="app-shell hidden">
+        <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+        <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
             <div class="sidebar-header">
-                <i class="fas fa-graduation-cap"></i>
-                <span>College ERP</span>
+                <div class="brand-compact">
+                    <div class="brand-icon-sm"><i class="fas fa-graduation-cap"></i></div>
+                    <span class="brand-text">CampusCore</span>
+                </div>
+                <button type="button" class="icon-btn sidebar-collapse-btn" id="collapse-sidebar-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+                    <i class="fas fa-angles-left"></i>
+                </button>
             </div>
-            <nav class="sidebar-nav" id="sidebar-nav">
-                <!-- Populated by JS based on role -->
-            </nav>
+
+            <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user-chip" id="sidebar-user-chip">
+                    <div class="avatar avatar-sm" id="sidebar-avatar">U</div>
+                    <div class="sidebar-user-meta">
+                        <div class="name" id="sidebar-username">User</div>
+                        <div class="role" id="sidebar-role-label">Role</div>
+                    </div>
+                </div>
+            </div>
         </aside>
 
-        <!-- Main Content -->
-        <div class="main-content">
-            <!-- Top Navbar -->
+        <div class="workspace">
             <header class="topbar">
-                <button class="sidebar-toggle" id="sidebar-toggle">
-                    <i class="fas fa-bars"></i>
-                </button>
-                <div class="topbar-right">
-                    <div class="user-info">
-                        <span id="user-name">User</span>
-                        <span class="role-badge" id="user-role-badge">Role</span>
-                    </div>
-                    <button class="btn btn-sm btn-danger" id="logout-btn">
-                        <i class="fas fa-sign-out-alt"></i> Logout
+                <div class="topbar-left">
+                    <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation">
+                        <i class="fas fa-bars"></i>
                     </button>
+                    <nav id="breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
+                </div>
+
+                <div class="topbar-right">
+                    <span id="role-pill" class="role-pill">Role</span>
+
+                    <button type="button" class="icon-btn" id="theme-toggle-btn" title="Toggle theme" aria-label="Toggle color theme">
+                        <i class="fas fa-moon"></i>
+                    </button>
+
+                    <div class="dropdown" id="profile-dropdown">
+                        <button type="button" class="profile-trigger" id="profile-trigger-btn" aria-haspopup="true" aria-expanded="false">
+                            <div class="avatar avatar-sm" id="topbar-avatar">U</div>
+                            <span class="profile-trigger-name" id="topbar-username">User</span>
+                            <i class="fas fa-chevron-down chevron"></i>
+                        </button>
+                        <div class="dropdown-menu" id="profile-menu" role="menu">
+                            <div class="dropdown-header">
+                                <div class="dropdown-name" id="menu-fullname">User</div>
+                                <div class="dropdown-email" id="menu-email">user@college.com</div>
+                            </div>
+                            <div class="dropdown-divider"></div>
+                            <button type="button" class="dropdown-item" data-nav="profile">
+                                <i class="fas fa-id-card"></i> My Profile
+                            </button>
+                            <button type="button" class="dropdown-item" data-nav="settings">
+                                <i class="fas fa-key"></i> Password &amp; Settings
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <button type="button" class="dropdown-item danger" id="logout-btn">
+                                <i class="fas fa-arrow-right-from-bracket"></i> Sign Out
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </header>
 
-            <!-- Page Content -->
-            <main class="page-content" id="page-content">
-                <!-- Populated dynamically -->
-            </main>
+            <main id="main-content" class="main-content" tabindex="-1"></main>
         </div>
     </div>
 
-    <!-- ═══════════ MODAL ═══════════ -->
-    <div class="modal-overlay hidden" id="modal-overlay">
-        <div class="modal" id="modal">
+    <!-- ═══════════════ MODAL, CONFIRM & TOAST ROOTS ═══════════════ -->
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-dialog" id="modal-dialog">
             <div class="modal-header">
                 <h3 id="modal-title">Modal</h3>
-                <button class="modal-close" id="modal-close">&times;</button>
+                <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Close modal">
+                    <i class="fas fa-xmark"></i>
+                </button>
             </div>
-            <div class="modal-body" id="modal-body">
-                <!-- Dynamic form -->
-            </div>
+            <div class="modal-body" id="modal-body"></div>
             <div class="modal-footer" id="modal-footer"></div>
         </div>
     </div>
 
-    <!-- ═══════════ TOAST ═══════════ -->
-    <div id="toast-container" class="toast-container"></div>
+    <div id="confirm-root" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+        <div class="confirm-dialog">
+            <div class="confirm-icon" id="confirm-icon"><i class="fas fa-triangle-exclamation"></i></div>
+            <h3 id="confirm-title">Confirm Action</h3>
+            <p id="confirm-message">Are you sure?</p>
+            <div class="confirm-actions">
+                <button type="button" class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirm-ok-btn">Confirm</button>
+            </div>
+        </div>
+    </div>
 
-    <!-- ═══════════ SCRIPTS ═══════════ -->
-    <script src="js/config.js"></script>
-    <script src="js/api.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/ui.js"></script>
-    <script src="js/modules.js"></script>
-    <script src="js/dashboard.js"></script>
-    <script src="js/app.js"></script>
+    <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+
+    <script type="module" src="js/app.js"></script>
 </body>
 </html>

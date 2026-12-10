@@ -1,61 +1,91 @@
-// ═══════════════════════════════════════════════════════════════════
-// api.js — Centralized Fetch Wrapper with JWT
-// ═══════════════════════════════════════════════════════════════════
+import { API_BASE } from './config.js';
+import { Toast } from './ui.js';
 
-const Api = {
+let _onUnauthorized = null;
 
-    /**
-     * Core fetch wrapper — attaches Bearer token, handles 401/403.
-     */
+export function registerUnauthorizedHandler(fn) {
+    _onUnauthorized = fn;
+}
+
+export function extractErrorMessage(data, statusCode) {
+    if (!data) return `Request failed (${statusCode})`;
+    if (Array.isArray(data.error) && data.error.length) {
+        return data.error
+            .map((e) => {
+                const field = Array.isArray(e.loc) ? e.loc[e.loc.length - 1] : '';
+                return field && field !== 'body' ? `${field}: ${e.msg}` : e.msg;
+            })
+            .join(' | ');
+    }
+    if (typeof data.message === 'string' && data.message) return data.message;
+    if (typeof data.detail === 'string' && data.detail) return data.detail;
+    return `Request failed (${statusCode})`;
+}
+
+export const Api = {
     async request(endpoint, options = {}) {
-        const url = `${API_BASE}${endpoint}`;
-        const token = Auth.getToken();
+        const token = localStorage.getItem('erp_token');
+        const headers = { ...(options.headers || {}) };
 
-        const headers = options.headers || {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        if (!(options.body instanceof URLSearchParams) && !(options.body instanceof FormData)) {
+        if (token && !options.skipAuth) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        if (!(options.body instanceof URLSearchParams) && !(options.body instanceof FormData) && options.body) {
             headers['Content-Type'] = 'application/json';
         }
 
         try {
-            const res = await fetch(url, { ...options, headers });
+            const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+            const data = await res.json().catch(() => null);
 
             if (res.status === 401) {
-                Auth.logout();
-                Toast.error('Session expired. Please login again.');
-                return null;
-            }
-            if (res.status === 403) {
-                const data = await res.json().catch(() => ({}));
-                Toast.error(data.detail || 'Access denied');
-                return null;
-            }
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                const msg = data.detail || `Error ${res.status}`;
-                Toast.error(typeof msg === 'string' ? msg : JSON.stringify(msg));
-                return null;
+                const msg = extractErrorMessage(data, 401);
+                if (!options.suppressAuthRedirect && _onUnauthorized) {
+                    _onUnauthorized(msg);
+                }
+                return { ok: false, status: 401, error: msg, data: null };
             }
 
-            return await res.json();
-        } catch (err) {
-            Toast.error('Network error — is the backend running?');
-            console.error(err);
-            return null;
+            if (res.status === 403) {
+                const msg = extractErrorMessage(data, 403);
+                if (!options.silent) Toast.error(msg);
+                return { ok: false, status: 403, error: msg, data: null };
+            }
+
+            if (!res.ok) {
+                const msg = extractErrorMessage(data, res.status);
+                if (!options.silent) Toast.error(msg);
+                return { ok: false, status: res.status, error: msg, data };
+            }
+
+            return { ok: true, status: res.status, data };
+        } catch {
+            const msg = 'Unable to reach backend server on ' + API_BASE;
+            if (!options.silent) Toast.error(msg);
+            return { ok: false, status: 0, error: msg, data: null };
         }
     },
 
-    get(endpoint)              { return this.request(endpoint); },
-    post(endpoint, body)       { return this.request(endpoint, { method: 'POST', body: JSON.stringify(body) }); },
-    put(endpoint, body)        { return this.request(endpoint, { method: 'PUT',  body: JSON.stringify(body) }); },
-    delete(endpoint)           { return this.request(endpoint, { method: 'DELETE' }); },
-
-    /** POST form-urlencoded (login) */
-    postForm(endpoint, params) {
+    get(endpoint, opts = {}) {
+        return this.request(endpoint, { method: 'GET', ...opts });
+    },
+    post(endpoint, body, opts = {}) {
+        return this.request(endpoint, { method: 'POST', body: JSON.stringify(body), ...opts });
+    },
+    put(endpoint, body, opts = {}) {
+        return this.request(endpoint, { method: 'PUT', body: JSON.stringify(body), ...opts });
+    },
+    delete(endpoint, opts = {}) {
+        return this.request(endpoint, { method: 'DELETE', ...opts });
+    },
+    postForm(endpoint, params, opts = {}) {
         return this.request(endpoint, {
             method: 'POST',
             body: new URLSearchParams(params),
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            skipAuth: true,
+            suppressAuthRedirect: true,
+            ...opts,
         });
-    }
+    },
 };

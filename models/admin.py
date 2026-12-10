@@ -1,4 +1,4 @@
-from sqlalchemy import String, Boolean, Date, DateTime
+from sqlalchemy import String, Boolean, Date, DateTime, Integer
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime, date
 from database.database import Base
@@ -25,6 +25,8 @@ class AdminModel(Base):
     date_of_joining: Mapped[date] = mapped_column(Date, nullable=False)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
     profile_image: Mapped[str] = mapped_column( String(255), default="default_admin.png",nullable=False)
 

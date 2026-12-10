@@ -1,37 +1,37 @@
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from typing import List
 
-from schemas.students import Student, StudentSearch, StudentResponse, UpdateStudent
-from services.students_service import (
-    create_student_service,
-    view_all_students_service,
-    search_students_service,
-    view_particular_student_service,
-    update_student_info_service,
-    delete_student_service,
-    student_department_info
-)
 from database.session import get_db
 from dependencies.permissions import admin_required, any_authenticated
+from schemas.students import Student, StudentResponse, StudentSearch, UpdateStudent
+from services.students_service import (
+    create_student_service,
+    delete_student_service,
+    search_students_service,
+    student_department_info,
+    update_student_info_service,
+    view_all_students_service,
+    view_particular_student_service,
+)
 
 
 router = APIRouter(prefix="/students", tags=["Students"])
 
 
 @router.post("/create")
-def create_student(student: Student, db: Session = Depends(get_db), current_user=Depends(any_authenticated)):
+def create_student(student: Student, db: Session = Depends(get_db), current_user=Depends(admin_required)):
     return create_student_service(student, db)
 
 
-@router.get("/")
+@router.get("/", response_model=List[StudentResponse])
 def view_all_students(db: Session = Depends(get_db), current_user=Depends(any_authenticated)):
-    return view_all_students_service(db)
+    return view_all_students_service(db, current_user)
 
 
 @router.get("/search")
 def search_students(filters: StudentSearch = Depends(), db: Session = Depends(get_db), current_user=Depends(any_authenticated)):
-    return search_students_service(filters, db)
+    return search_students_service(filters, db, current_user)
 
 
 @router.get("/report")
@@ -41,7 +41,7 @@ def student_report(db: Session = Depends(get_db), current_user=Depends(admin_req
 
 @router.get("/{student_id}", response_model=StudentResponse)
 def view_particular_student(student_id: str, db: Session = Depends(get_db), current_user=Depends(any_authenticated)):
-    return view_particular_student_service(student_id, db)
+    return view_particular_student_service(student_id, db, current_user)
 
 
 @router.put("/{student_id}")

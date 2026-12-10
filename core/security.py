@@ -1,10 +1,9 @@
 from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
-from jose import jwt
+from jose import jwt, JWTError
 from fastapi.security import OAuth2PasswordBearer
-
 from core.config import settings
-
+from fastapi import HTTPException, status
 
 pwd_context = CryptContext(schemes=["bcrypt"],deprecated="auto")
 
@@ -28,5 +27,22 @@ def create_access_token(data: dict):
     to_encode.update({"exp": expire})
 
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-
     return encoded_jwt
+
+
+def decode_access_token(token: str) -> dict:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid authentication credentials",
+        headers={"WWW-Authenticate": "Bearer"})
+    
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
+
+    except JWTError:
+        raise credentials_exception
+
+    if not payload.get("sub") or not payload.get("role") or not payload.get("exp"):
+        raise credentials_exception
+
+    return payload

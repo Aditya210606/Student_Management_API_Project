@@ -1,78 +1,95 @@
-// ═══════════════════════════════════════════════════════════════════
-// auth.js — JWT token & session management
-// ═══════════════════════════════════════════════════════════════════
+import { Api } from './api.js';
 
-const Auth = {
+const LOGIN_ENDPOINTS = {
+    universal: '/auth/login',
+    student: '/auth/student/login',
+    teacher: '/auth/teacher/login',
+    admin: '/auth/admin/login',
+};
 
-    LOGIN_ENDPOINTS: {
-        universal: '/auth/login',
-        student:   '/auth/student/login',
-        teacher:   '/auth/teacher/login',
-        admin:     '/auth/admin/login',
+const ME_ENDPOINTS = {
+    student: '/auth/student/me',
+    teacher: '/auth/teacher/me',
+    admin: '/auth/admin/me',
+};
+
+const STORAGE_KEYS = ['erp_token', 'erp_role', 'erp_user'];
+
+export const Auth = {
+    _memoryCache: new Map(),
+
+    getToken() {
+        return localStorage.getItem('erp_token');
+    },
+    getRole() {
+        return localStorage.getItem('erp_role');
+    },
+    getUser() {
+        try {
+            return JSON.parse(localStorage.getItem('erp_user') || 'null');
+        } catch {
+            return null;
+        }
+    },
+    getUserId() {
+        const u = this.getUser();
+        return u ? (u.student_id || u.teacher_id || u.admin_id || '') : '';
+    },
+    isSuperAdmin() {
+        const u = this.getUser();
+        return this.getRole() === 'admin' && u?.admin_role === 'Super Admin';
+    },
+    isAuthenticated() {
+        return Boolean(this.getToken() && this.getRole() && this.getUser());
     },
 
-    ME_ENDPOINTS: {
-        student: '/auth/student/me',
-        teacher: '/auth/teacher/me',
-        admin:   '/auth/admin/me',
+    clearSession() {
+        STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+        this._memoryCache.clear();
     },
 
-    async login(email, password, tab) {
-        const endpoint = this.LOGIN_ENDPOINTS[tab] || this.LOGIN_ENDPOINTS.universal;
-        const data = await Api.postForm(endpoint, { username: email, password });
-        if (!data) return false;
+    async login(email, password, tab = 'universal') {
+        this.clearSession();
+        const endpoint = LOGIN_ENDPOINTS[tab] || LOGIN_ENDPOINTS.universal;
+        const res = await Api.postForm(endpoint, { username: email, password }, { silent: true });
+        if (!res.ok || !res.data?.access_token) {
+            return { ok: false, error: res.error || 'Invalid credentials' };
+        }
 
-        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('erp_token', res.data.access_token);
 
-        // If the universal endpoint returned the role, use it to call the right /me
-        let role = data.role || null;
-        if (role) {
-            const profile = await Api.get(this.ME_ENDPOINTS[role]);
-            if (profile) {
-                this._saveProfile(profile, role);
-                return true;
+        // Role-specific endpoints don't return role field; verify via backend /me
+        const candidateRoles = res.data.role
+            ? [res.data.role]
+            : (tab !== 'universal' ? [tab] : ['student', 'teacher', 'admin']);
+
+        for (const role of candidateRoles) {
+            const me = await Api.get(ME_ENDPOINTS[role], { silent: true, suppressAuthRedirect: true });
+            if (me.ok && me.data?.role) {
+                localStorage.setItem('erp_role', me.data.role);
+                localStorage.setItem('erp_user', JSON.stringify(me.data));
+                return { ok: true, role: me.data.role, user: me.data };
             }
         }
 
-        // Fallback: try each /me endpoint to discover role
-        const profile = await this.fetchProfile();
-        if (!profile) { this.logout(); return false; }
+        this.clearSession();
+        return { ok: false, error: 'Unable to verify account profile with backend' };
+    },
 
+    async verifySession() {
+        const token = this.getToken();
+        const role = this.getRole();
+        if (!token || !role || !ME_ENDPOINTS[role]) {
+            this.clearSession();
+            return false;
+        }
+        const me = await Api.get(ME_ENDPOINTS[role], { silent: true, suppressAuthRedirect: true });
+        if (!me.ok || !me.data?.role) {
+            this.clearSession();
+            return false;
+        }
+        localStorage.setItem('erp_role', me.data.role);
+        localStorage.setItem('erp_user', JSON.stringify(me.data));
         return true;
     },
-
-    _saveProfile(data, role) {
-        localStorage.setItem('role', role);
-        localStorage.setItem('userName', `${data.first_name} ${data.last_name}`);
-        localStorage.setItem('userId', data.student_id || data.teacher_id || data.admin_id);
-        localStorage.setItem('userEmail', data.email);
-    },
-
-    async fetchProfile() {
-        // Try each /me endpoint to discover role
-        for (const role of ['student', 'teacher', 'admin']) {
-            const data = await Api.get(this.ME_ENDPOINTS[role]);
-            if (data && data.role) {
-                this._saveProfile(data, data.role);
-                return data;
-            }
-        }
-        return null;
-    },
-
-    getToken()  { return localStorage.getItem('token'); },
-    getRole()   { return localStorage.getItem('role'); },
-    getUserName(){ return localStorage.getItem('userName') || 'User'; },
-    getUserId() { return localStorage.getItem('userId'); },
-    isLoggedIn(){ return !!this.getToken(); },
-
-    logout() {
-        localStorage.removeItem('token');
-        localStorage.removeItem('role');
-        localStorage.removeItem('userName');
-        localStorage.removeItem('userId');
-        localStorage.removeItem('userEmail');
-        document.getElementById('login-page').classList.remove('hidden');
-        document.getElementById('app').classList.add('hidden');
-    }
 };

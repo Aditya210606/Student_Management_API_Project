@@ -18,13 +18,19 @@ from middleware.logging import log_request
 from core.config import settings
 from database.connection import engine
 from database.base import Base
-from database.database import *
+from database.database import ensure_security_columns
 
 
 # App
 app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 
-# CORS
+# Exception handlers
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(RequestValidationError, request_validatorError_handler)
+app.add_exception_handler(Exception, generic_exception_handler)
+
+# Middleware (registered inner -> outer; CORS must be last so it wraps all responses)
+app.middleware("http")(log_request)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -32,14 +38,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Exception handlers
-app.add_exception_handler(HTTPException, http_exception_handler)
-app.add_exception_handler(RequestValidationError, request_validatorError_handler)
-app.add_exception_handler(Exception, generic_exception_handler)
-
-# Middleware
-app.middleware("http")(log_request)
 
 # Routers
 app.include_router(authrouter)
@@ -53,5 +51,6 @@ app.include_router(feesrouter)
 app.include_router(timetablerouter)
 app.include_router(adminrouter)
 
-# Create tables
+# Create tables and ensure additive security columns exist
 Base.metadata.create_all(bind=engine)
+ensure_security_columns(bind_engine=engine)
